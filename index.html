@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="data:,">
+  <title>Project Firefly · Mapping Studio</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="Project Firefly home">
+      <span class="brand-mark" aria-hidden="true">✦</span>
+      <span><strong>Project Firefly</strong><small>Mapping Studio</small></span>
+    </a>
+    <div class="transport" aria-label="Playback controls">
+      <button id="restartButton" title="Restart (R)">↺ <span>Restart</span></button>
+      <button id="playButton" class="primary" title="Play or pause (Space)">▶ <span>Play</span></button>
+      <div class="time"><span id="timeReadout">00:00</span><input id="scrubber" type="range" min="0" max="20" step="0.01" value="0" aria-label="Story time"><span>00:20</span></div>
+    </div>
+    <div class="projector-actions">
+      <button id="standbyButton" title="Black standby (B)">● Standby</button>
+      <button id="fullscreenButton" title="Fullscreen (F)">⛶ Fullscreen</button>
+    </div>
+  </header>
+
+  <main>
+    <aside class="panel">
+      <nav class="mode-tabs" aria-label="Studio mode">
+        <button data-mode="calibrate" class="active">Calibrate</button>
+        <button data-mode="demo">Demo</button>
+        <button data-mode="flat">Flat view</button>
+      </nav>
+
+      <section id="calibrationPanel">
+        <div class="section-heading"><div><span class="eyebrow">Step 1</span><h1>Map the room</h1></div><button id="helpButton" class="icon-button" title="Show help">?</button></div>
+        <p class="muted">Drag each corner onto the matching physical edge. Each surface moves independently.</p>
+        <div class="surface-list" role="radiogroup" aria-label="Surface">
+          <button class="surface active" data-surface="wall" role="radio" aria-checked="true"><span class="swatch wall"></span><span><strong>Story wall</strong><small>Large background plane</small></span><kbd>1</kbd></button>
+          <button class="surface" data-surface="shelf" role="radio" aria-checked="false"><span class="swatch shelf"></span><span><strong>Landing shelf</strong><small>Independent physical plane</small></span><kbd>2</kbd></button>
+        </div>
+        <div class="control-grid">
+          <label>Frame
+            <select id="framePreset">
+              <option value="1920x1080">1920 × 1080 · 16:9</option>
+              <option value="1920x1200">1920 × 1200 · 16:10</option>
+              <option value="1600x1200">1600 × 1200 · 4:3</option>
+            </select>
+          </label>
+          <label>Nudge <span class="value">1 / 10 px</span><small>Arrows / Shift + arrows</small></label>
+        </div>
+        <div class="button-row"><button id="undoButton">↶ Undo</button><button id="resetButton">Reset</button></div>
+        <div class="button-row"><button id="loadButton">Load mapping</button><button id="saveButton" class="accent">Save mapping</button></div>
+        <input id="fileInput" type="file" accept=".json,.firefly.json,application/json" hidden>
+        <div id="status" class="status" role="status" aria-live="polite"><span>✓</span> Ready. No room data leaves this device.</div>
+      </section>
+
+      <section id="demoPanel" hidden>
+        <span class="eyebrow">Step 2</span><h1>The midnight garden</h1>
+        <p class="muted">A fictional 20-second rehearsal. One timeline drives both mapped and flat views.</p>
+        <ol class="cue-list">
+          <li data-cue="0"><time>0:00</time><span><strong>The flower wakes</strong><small>A glow opens on the wall.</small></span></li>
+          <li data-cue="5"><time>0:05</time><span><strong>First flight</strong><small>The butterfly circles the petals.</small></span></li>
+          <li data-cue="12"><time>0:12</time><span><strong>Shelf landing</strong><small>Watch the edge at the gold marker.</small></span></li>
+          <li data-cue="14"><time>0:14</time><span><strong>Lights follow</strong><small>A line of shelf lights responds.</small></span></li>
+          <li data-cue="18"><time>0:18</time><span><strong>Hold the wish</strong><small>The final frame remains visible.</small></span></li>
+        </ol>
+        <div class="landing-check"><span>◎</span><div><strong>Landing check</strong><p>At 12 seconds, the butterfly should touch the shelf’s gold target without a jump.</p></div></div>
+      </section>
+    </aside>
+
+    <section class="stage-shell" aria-label="Projector preview">
+      <div class="stage-meta"><span><i></i> PROJECTOR PREVIEW</span><span id="frameReadout">1920 × 1080 · 16:9</span></div>
+      <div id="viewport" class="viewport">
+        <canvas id="stage" width="1920" height="1080" aria-label="Projection mapping canvas"></canvas>
+        <div id="handles" aria-hidden="true"></div>
+        <div id="standby" hidden><span>Black standby</span><small>Press B to return</small></div>
+        <div class="stage-hint" id="stageHint">Drag a corner · Arrow keys nudge · Shift moves 10 px</div>
+      </div>
+      <p class="privacy-note">🔒 Mapping stays in this browser unless you save a file.</p>
+    </section>
+  </main>
+
+  <dialog id="helpDialog">
+    <button id="closeHelp" class="dialog-close">×</button>
+    <span class="eyebrow">Quick setup</span><h2>Calibrate from the audience seat</h2>
+    <ol><li>Put the browser on the projector and enter fullscreen.</li><li>Select <strong>Story wall</strong>; drag its TL, TR, BR, BL corners clockwise.</li><li>Select <strong>Landing shelf</strong> and repeat. Crossed shapes are rejected.</li><li>Save a private mapping, switch to Demo, and check the landing at 12 seconds.</li></ol>
+    <p>Keep exits clear, secure the projector, and avoid reflective surfaces.</p>
+  </dialog>
+  <script src="src/geometry.js"></script>
+  <script src="src/project.js"></script>
+  <script src="src/renderer.js"></script>
+  <script src="src/app.js"></script>
+</body>
+</html>
