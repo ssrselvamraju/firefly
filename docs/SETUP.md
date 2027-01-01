@@ -20,6 +20,8 @@ Work from the intended audience seat. Keep the projector, furniture, zoom, keyst
 
 Firefly rejects folded, crossed, out-of-frame, or extremely small quadrilaterals. It does not yet estimate geometry from a camera.
 
+For mapping files, the first corner must be the closest along the upper-left diagonal of the normalized frame. Firefly uses the smallest `x + y`, breaking ties by the smaller `y`. List the other three corners clockwise.
+
 ## Rehearse the fictional demo
 
 Choose **Demo**, restart, and watch from the audience seat. At 12 seconds, the butterfly should move from the flower wall to the gold landing marker at the shelf edge. At 14 seconds, shelf lights should illuminate from left to right. The final message holds at 20 seconds.

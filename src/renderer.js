@@ -5,6 +5,8 @@ const wallBuffer = document.createElement("canvas");
 const shelfBuffer = document.createElement("canvas");
 wallBuffer.width = 960; wallBuffer.height = 600;
 shelfBuffer.width = 960; shelfBuffer.height = 300;
+const flower = { u: .25, v: .78 };
+const landing = { u: .72, v: .15 };
 
 function ease(value) {
   value = clamp(value);
@@ -67,16 +69,10 @@ function wallScene(time, calibration = false) {
     ctx.fillStyle = `rgba(198,232,255,${pulse})`; ctx.fillRect(x, y, 2, 2);
   }
   const bloom = ease(time / 4);
-  ctx.save(); ctx.translate(w * .25, h * .78); ctx.scale(.7 + .3 * bloom, .7 + .3 * bloom);
+  ctx.save(); ctx.translate(w * flower.u, h * flower.v); ctx.scale(.7 + .3 * bloom, .7 + .3 * bloom);
   ctx.strokeStyle = "#4eb486"; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(0, 65); ctx.quadraticCurveTo(12, 10, 0, -60); ctx.stroke();
   for (let i = 0; i < 7; i += 1) { ctx.save(); ctx.rotate(i * Math.PI * 2 / 7); ctx.fillStyle = `rgba(151,114,235,${.25 + .75 * bloom})`; ctx.beginPath(); ctx.ellipse(0, -58, 25, 53 * bloom, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
   ctx.fillStyle = "#f5ce6a"; ctx.shadowColor = "#f5ce6a"; ctx.shadowBlur = 35 * bloom; ctx.beginPath(); ctx.arc(0, 0, 23 * bloom, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-  if (time >= 4 && time <= 12.15) {
-    const p = ease((time - 4) / 8);
-    const x = w * (.25 + .47 * p + Math.sin(p * Math.PI * 4) * .09 * (1 - p));
-    const y = h * (.58 - Math.sin(p * Math.PI) * .36 + .34 * p);
-    drawButterfly(ctx, x, y, .72, time * 3.2);
-  }
   if (time >= 18) { ctx.textAlign = "center"; ctx.fillStyle = `rgba(239,247,255,${ease((time - 18) / 1.2)})`; ctx.font = "600 34px system-ui"; ctx.fillText("Small lights can tell big stories.", w / 2, h * .28); }
   return wallBuffer;
 }
@@ -88,9 +84,8 @@ function shelfScene(time, calibration = false) {
   ctx.fillStyle = gradient; ctx.fillRect(0, 0, w, h);
   if (calibration) { grid(ctx, w, h, "SHELF", "#f6ca6e"); return shelfBuffer; }
   ctx.strokeStyle = "#d8ae55"; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(0, 10); ctx.lineTo(w, 10); ctx.stroke();
-  const targetX = w * .72, targetY = h * .15;
+  const targetX = w * landing.u, targetY = h * landing.v;
   ctx.strokeStyle = `rgba(244,198,106,${.45 + .35 * Math.sin(time * 3)})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(targetX, targetY, 18, 0, Math.PI * 2); ctx.stroke();
-  if (time >= 11.85) drawButterfly(ctx, targetX, targetY - 8, .62, time < 12.4 ? time * 3 : .25);
   const lights = 8;
   for (let i = 0; i < lights; i += 1) {
     const on = ease((time - 14 - i * .35) / .35), x = w * (.12 + i * .105), y = h * .65;
@@ -113,6 +108,20 @@ function outline(ctx, quad, color, active) {
   ctx.beginPath(); ctx.moveTo(quad[0].x, quad[0].y); quad.slice(1).forEach((p) => ctx.lineTo(p.x, p.y)); ctx.closePath(); ctx.stroke(); ctx.restore();
 }
 
+function drawFlight(ctx, time, quads, frame) {
+  if (time < 4) return;
+  const start = bilinearPoint(quads.wall, flower.u, flower.v);
+  const end = bilinearPoint(quads.shelf, landing.u, landing.v);
+  const progress = ease((time - 4) / 8);
+  const arc = 4 * progress * (1 - progress);
+  const x = start.x + (end.x - start.x) * progress + frame.width * .04 * arc * Math.sin(progress * Math.PI * 3);
+  const baseline = start.y + (end.y - start.y) * progress;
+  const y = baseline - Math.min(frame.height * .28, baseline * .8) * arc;
+  const scale = Math.min(frame.width / 1920, frame.height / 1080);
+  const flap = (Math.min(time, 12) - 12) * 3 + .25;
+  drawButterfly(ctx, x, y, scale, flap);
+}
+
 function render(ctx, project, options) {
   const { width, height } = project.frame;
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, width, height); ctx.fillStyle = "#000"; ctx.fillRect(0, 0, width, height);
@@ -128,6 +137,7 @@ function render(ctx, project, options) {
   drawMappedImage(ctx, wallScene(options.time, calibration), quads.wall);
   drawMappedImage(ctx, shelfScene(options.time, calibration), quads.shelf);
   if (calibration) { outline(ctx, mapped.wall, "#62e6dc", options.surface === "wall"); outline(ctx, mapped.shelf, "#f4c66a", options.surface === "shelf"); }
+  else drawFlight(ctx, options.time, quads, project.frame);
 }
 
 window.FFRenderer = { drawMappedImage, render };

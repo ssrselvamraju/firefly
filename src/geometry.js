@@ -23,6 +23,11 @@ function validateQuad(points) {
   });
   if (!crosses.every((cross) => cross > 0)) return { valid: false, reason: "Corners cannot cross or fold. Keep TL, TR, BR, BL clockwise." };
   if (signedArea(points) < 0.002) return { valid: false, reason: "The surface is too small to map safely." };
+  const [topLeft, ...otherCorners] = points;
+  const diagonal = topLeft.x + topLeft.y;
+  if (otherCorners.some(({ x, y }) => x + y < diagonal || (x + y === diagonal && y < topLeft.y))) {
+    return { valid: false, reason: "Start with the top-left corner, then continue clockwise." };
+  }
   return { valid: true };
 }
 

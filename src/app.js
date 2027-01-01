@@ -6,7 +6,7 @@
   const canvas = document.querySelector("#stage"), ctx = canvas.getContext("2d"), viewport = document.querySelector("#viewport");
   const handles = document.querySelector("#handles"), status = document.querySelector("#status"), timeReadout = document.querySelector("#timeReadout"), scrubber = document.querySelector("#scrubber");
   let project = restoreProject(), mode = "calibrate", surface = "wall", selectedCorner = 0, time = 0, playing = false, standby = false;
-  let lastFrame = 0, dirty = true, history = [], drag = null;
+  let lastFrame = 0, framePending = false, dirty = true, history = [], drag = null;
 
   function restoreProject() {
     try { return validateProject(JSON.parse(localStorage.getItem("firefly.mapping.v1"))); }
@@ -24,17 +24,38 @@
   }
 
   function setStatus(message, error = false) {
-    status.classList.toggle("error", error); status.innerHTML = `<span>${error ? "!" : "✓"}</span> ${message}`;
+    const icon = document.createElement("span");
+    icon.textContent = error ? "!" : "✓";
+    status.classList.toggle("error", error);
+    status.replaceChildren(icon, document.createTextNode(message));
   }
 
-  function markDirty() { dirty = true; requestAnimationFrame(tick); }
+  function scheduleFrame() {
+    if (framePending) return;
+    framePending = true;
+    requestAnimationFrame(tick);
+  }
+
+  function markDirty() {
+    dirty = true;
+    scheduleFrame();
+  }
+
+  function fitFrame() {
+    const { width, height } = project.frame;
+    const scale = Math.min(viewport.clientWidth / width, viewport.clientHeight / height);
+    canvas.style.width = `${width * scale}px`;
+    canvas.style.height = `${height * scale}px`;
+    placeHandles();
+  }
 
   function applyFrame() {
     canvas.width = project.frame.width; canvas.height = project.frame.height;
     const preset = presetForFrame(project.frame); document.querySelector("#framePreset").value = preset || "1920x1080";
     const ratio = FRAME_PRESETS[preset]?.label || `${project.frame.width}:${project.frame.height}`;
     document.querySelector("#frameReadout").textContent = `${project.frame.width} × ${project.frame.height} · ${ratio}`;
-    markDirty(); requestAnimationFrame(placeHandles);
+    fitFrame();
+    markDirty();
   }
 
   function formatTime(seconds) { return `00:${String(Math.floor(seconds)).padStart(2, "0")}`; }
@@ -49,13 +70,14 @@
   }
 
   function tick(timestamp) {
+    framePending = false;
     if (playing) {
       if (lastFrame) time = Math.min(20, time + (timestamp - lastFrame) / 1000);
       lastFrame = timestamp; dirty = true; updateTimelineUI();
       if (time >= 20) { playing = false; lastFrame = 0; updatePlayButton(); }
     }
     if (dirty && !standby) { render(ctx, project, { mode, surface, time }); dirty = false; placeHandles(); }
-    if (playing) requestAnimationFrame(tick);
+    if (playing) scheduleFrame();
   }
 
   function updatePlayButton() {
@@ -95,11 +117,11 @@
 
   function placeHandles() {
     if (mode !== "calibrate") return;
-    const canvasRect = canvas.getBoundingClientRect(), viewRect = viewport.getBoundingClientRect();
+    const canvasRect = canvas.getBoundingClientRect(), handleRect = handles.getBoundingClientRect();
     [...handles.children].forEach((node, index) => {
       const point = project.surfaces[surface].corners[index];
-      node.style.left = `${canvasRect.left - viewRect.left + point.x * canvasRect.width}px`;
-      node.style.top = `${canvasRect.top - viewRect.top + point.y * canvasRect.height}px`;
+      node.style.left = `${canvasRect.left - handleRect.left + point.x * canvasRect.width}px`;
+      node.style.top = `${canvasRect.top - handleRect.top + point.y * canvasRect.height}px`;
       node.classList.toggle("selected", index === selectedCorner);
     });
   }
@@ -148,12 +170,25 @@
   }
 
   async function loadMapping(file) {
-    try { pushHistory(); project = validateProject(JSON.parse(await file.text())); applyFrame(); persist(); buildHandles(); setStatus(`Loaded ${file.name}.`); }
-    catch (error) { history.pop(); setStatus(`Could not load mapping: ${error.message}`, true); }
+    try {
+      const loaded = validateProject(JSON.parse(await file.text()));
+      pushHistory();
+      project = loaded;
+      applyFrame();
+      persist();
+      buildHandles();
+      setStatus(`Loaded ${file.name}.`);
+    } catch (error) {
+      setStatus(`Could not load mapping: ${error.message}`, true);
+    }
   }
 
   function toggleStandby() {
-    standby = !standby; document.querySelector("#standby").hidden = !standby; document.querySelector("#standbyButton").classList.toggle("primary", standby);
+    standby = !standby;
+    document.querySelector("#standby").hidden = !standby;
+    const button = document.querySelector("#standbyButton");
+    button.classList.toggle("primary", standby);
+    button.setAttribute("aria-pressed", standby);
     if (!standby) markDirty();
   }
 
@@ -177,15 +212,22 @@
   scrubber.addEventListener("input", () => { time = Number(scrubber.value); playing = false; lastFrame = 0; updatePlayButton(); updateTimelineUI(); markDirty(); });
   document.querySelector("#helpButton").addEventListener("click", () => document.querySelector("#helpDialog").showModal());
   document.querySelector("#closeHelp").addEventListener("click", () => document.querySelector("#helpDialog").close());
-  document.addEventListener("fullscreenchange", () => { document.body.classList.toggle("fullscreen", Boolean(document.fullscreenElement)); requestAnimationFrame(placeHandles); });
-  addEventListener("resize", () => requestAnimationFrame(placeHandles));
+  document.addEventListener("fullscreenchange", () => {
+    document.body.classList.toggle("fullscreen", Boolean(document.fullscreenElement));
+    fitFrame();
+  });
+  new ResizeObserver(fitFrame).observe(viewport);
   addEventListener("keydown", (event) => {
-    if (["INPUT", "SELECT", "TEXTAREA"].includes(event.target.tagName)) return;
     const key = event.key.toLowerCase();
+    if (key === "b" && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      event.preventDefault();
+      if (!event.repeat) toggleStandby();
+      return;
+    }
+    if (["INPUT", "SELECT", "TEXTAREA"].includes(event.target.tagName)) return;
     if ((event.ctrlKey || event.metaKey) && key === "z") { event.preventDefault(); undo(); return; }
     if (key === " ") { event.preventDefault(); togglePlay(); }
     else if (key === "r") { time = 0; lastFrame = 0; updateTimelineUI(); markDirty(); }
-    else if (key === "b") toggleStandby();
     else if (key === "f") toggleFullscreen();
     else if (key === "1") selectSurface("wall");
     else if (key === "2") selectSurface("shelf");
@@ -195,5 +237,5 @@
     }
   });
 
-  buildHandles(); applyFrame(); updateTimelineUI(); updatePlayButton(); document.querySelector("#undoButton").disabled = true; requestAnimationFrame(tick);
+  buildHandles(); applyFrame(); updateTimelineUI(); updatePlayButton(); document.querySelector("#undoButton").disabled = true;
 })();

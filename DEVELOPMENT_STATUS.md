@@ -24,8 +24,8 @@ The repository now contains a dependency-free static editor, the portable Firefl
 
 ### Verification record
 
-- Automated: `npm test` passes 8/8 geometry and project-format tests.
-- Headless Chromium smoke test passed with no console errors: corner drag, mapping save/reset/load round trip, mapped/flat mode switching, 12-second cue, standby, 4:3 resizing, and 20-second final hold. The managed browser blocks `file://` navigation by policy, so the smoke run used an offline localhost static server; the application itself uses classic local scripts and makes no network requests.
+- Automated geometry and project-format tests pass, including rejection of clockwise corner lists that start at the wrong corner.
+- Headless Chromium verified fullscreen fit at all three aspect presets, corner dragging, mapping import and restore after reload, one butterfly through the landing in both views, black standby with the scrubber focused, one render per animation frame during mode changes and restart, and the final-frame hold. The tests used localhost because the managed browser blocks direct file navigation.
 - Physical hardware still required: projected edge accuracy, landing continuity from the audience seat, brightness/focus, cable safety, and real fullscreen display behavior.
 
 ### Architecture notes

@@ -14,6 +14,13 @@ test("rejects crossed and counter-clockwise corners", () => {
   assert.equal(validateQuad([...quad].reverse()).valid, false);
 });
 
+test("rejects all clockwise rotations that do not start at top left", () => {
+  for (let start = 1; start < quad.length; start += 1) {
+    const rotated = [...quad.slice(start), ...quad.slice(0, start)];
+    assert.match(validateQuad(rotated).reason, /top-left/);
+  }
+});
+
 test("rejects out-of-frame and tiny surfaces", () => {
   assert.equal(validateQuad([{ x: -.1, y: 0 }, ...quad.slice(1)]).valid, false);
   assert.equal(validateQuad([{x:.1,y:.1},{x:.11,y:.1},{x:.11,y:.11},{x:.1,y:.11}]).valid, false);
